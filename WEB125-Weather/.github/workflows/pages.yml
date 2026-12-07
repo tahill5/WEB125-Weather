@@ -1,0 +1,44 @@
+name: Publish weather app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: WEB125-Weather/package-lock.json
+      - run: npm ci
+        working-directory: WEB125-Weather
+      - name: Build live app
+        working-directory: WEB125-Weather
+        env:
+          VITE_WEATHER_RELAY: ${{ vars.VITE_WEATHER_RELAY }}
+        run: |
+          if [[ "$VITE_WEATHER_RELAY" != https://* ]]; then
+            echo "Set VITE_WEATHER_RELAY to your deployed HTTPS Worker URL in repository variables."
+            exit 1
+          fi
+          npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: WEB125-Weather/dist
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
